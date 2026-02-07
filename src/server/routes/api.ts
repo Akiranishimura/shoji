@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { listPanes } from "../tmux/client";
+import { listPanes, capturePane } from "../tmux/client";
 
 const api = new Hono();
 
@@ -38,6 +38,25 @@ api.get("/api/sessions", async (c) => {
     }));
 
     return c.json({ sessions });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown error";
+    return c.json({ error: message }, 500);
+  }
+});
+
+api.get("/api/panes/:id/preview", async (c) => {
+  try {
+    // Hono already decodes the param, but pane IDs like %0 may come double-encoded
+    const raw = c.req.param("id");
+    const paneId = raw.startsWith("%") ? raw : `%${raw}`;
+    const content = await capturePane(paneId);
+    // Strip ANSI escapes for plain text preview
+    const plain = content.replace(/\x1b\[[0-9;]*[a-zA-Z]/g, "");
+    // Get last non-empty lines for preview
+    const lines = plain.split("\n");
+    const nonEmpty = lines.filter((l) => l.trim().length > 0);
+    const preview = nonEmpty.slice(-8).join("\n");
+    return c.json({ paneId, preview });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
     return c.json({ error: message }, 500);
