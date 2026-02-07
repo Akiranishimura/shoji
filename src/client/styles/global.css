@@ -1,0 +1,71 @@
+@import "tailwindcss";
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100dvh;
+  overflow: hidden;
+  background-color: #171717; /* neutral-900 */
+  color: #ffffff;
+  font-family:
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+#root {
+  height: 100dvh;
+  overflow: hidden;
+}
+
+/* Safe area padding for iOS notch / home indicator */
+.safe-area-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* xterm.js container styles */
+.xterm-container {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.xterm-container .xterm {
+  height: 100%;
+  padding: 4px;
+}
+
+.xterm-container .xterm-viewport {
+  overflow-y: auto;
+}
+
+.xterm-container .xterm-screen {
+  width: 100% !important;
+}
+
+/* Mobile touch optimization */
+body {
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Allow text selection inside the terminal */
+.xterm-container .xterm {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* Minimum 44x44px touch targets for interactive elements */
+button,
+a,
+[role="button"] {
+  min-width: 44px;
+  min-height: 44px;
+}
