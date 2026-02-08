@@ -11,6 +11,7 @@ interface PaneEntry {
 export class PaneStreamManager {
   private panes = new Map<string, PaneEntry>();
   private paneSizes = new Map<string, { cols: number; rows: number }>();
+  private scrollOffsets = new Map<string, number>();
   private paneListInterval: Timer | null = null;
 
   constructor() {
@@ -72,13 +73,13 @@ export class PaneStreamManager {
     if (!entry || entry.subscribers.size === 0) return;
 
     try {
-      const { content, cursorX, cursorY } = await capturePaneWithCursor(paneId);
+      const offset = this.scrollOffsets.get(paneId) ?? 0;
+      const size = this.paneSizes.get(paneId) ?? { cols: 80, rows: 24 };
+      const { content, cursorX, cursorY } = await capturePaneWithCursor(paneId, offset, size.rows);
 
       if (content === entry.lastContent) return;
 
       entry.lastContent = content;
-
-      const size = this.paneSizes.get(paneId) ?? { cols: 80, rows: 24 };
 
       const message: ServerMessage = {
         type: "paneContent",
@@ -108,6 +109,19 @@ export class PaneStreamManager {
 
   updatePaneSize(paneId: string, cols: number, rows: number): void {
     this.paneSizes.set(paneId, { cols, rows });
+  }
+
+  scrollPane(paneId: string, direction: "up" | "down", lines: number): void {
+    const current = this.scrollOffsets.get(paneId) ?? 0;
+    const next = direction === "up" ? current + lines : current - lines;
+    this.scrollOffsets.set(paneId, Math.max(0, next));
+    this.pollPane(paneId);
+  }
+
+  resetScroll(paneId: string): void {
+    if (this.scrollOffsets.has(paneId)) {
+      this.scrollOffsets.set(paneId, 0);
+    }
   }
 
   private async refreshPaneSizes(): Promise<void> {

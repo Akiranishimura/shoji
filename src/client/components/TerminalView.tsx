@@ -4,6 +4,7 @@ import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import "@xterm/xterm/css/xterm.css";
+import { useTouchScroll } from "../hooks/useTouchScroll";
 
 export interface TerminalViewHandle {
   fit: () => void;
@@ -15,9 +16,10 @@ interface TerminalViewProps {
   cursorY: number;
   onInput: (data: string) => void;
   onResize: (cols: number, rows: number) => void;
+  onScroll?: (direction: "up" | "down", lines: number) => void;
 }
 
-export default forwardRef(function TerminalView({ content, cursorX, cursorY, onInput, onResize }: TerminalViewProps, ref: Ref<TerminalViewHandle>) {
+export default forwardRef(function TerminalView({ content, cursorX, cursorY, onInput, onResize, onScroll }: TerminalViewProps, ref: Ref<TerminalViewHandle>) {
   const containerRef = useRef<HTMLDivElement>(null);
   const terminalRef = useRef<Terminal | null>(null);
   const fitAddonRef = useRef<FitAddon | null>(null);
@@ -27,6 +29,8 @@ export default forwardRef(function TerminalView({ content, cursorX, cursorY, onI
 
   onInputRef.current = onInput;
   onResizeRef.current = onResize;
+
+  useTouchScroll(containerRef, onScroll);
 
   useImperativeHandle(ref, () => ({
     fit: () => fitAndNotify(),

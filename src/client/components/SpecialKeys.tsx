@@ -4,6 +4,7 @@ import type { SpecialKey } from "@shared/protocol";
 interface SpecialKeysProps {
   onSpecialKey: (key: SpecialKey) => void;
   onControlKey: (char: string) => void;
+  onInput: (data: string) => void;
 }
 
 const MAIN_KEYS: { label: string; key: SpecialKey }[] = [
@@ -13,12 +14,11 @@ const MAIN_KEYS: { label: string; key: SpecialKey }[] = [
   { label: "\u2193", key: "Down" },
   { label: "\u2190", key: "Left" },
   { label: "\u2192", key: "Right" },
-  { label: "\u23CE", key: "Enter" },
 ];
 
 const CTRL_CHARS = ["C", "D", "Z", "A", "E", "L", "U", "K"];
 
-export default function SpecialKeys({ onSpecialKey, onControlKey }: SpecialKeysProps) {
+export default function SpecialKeys({ onSpecialKey, onControlKey, onInput }: SpecialKeysProps) {
   const [showCtrl, setShowCtrl] = useState(false);
 
   const handleTouch = useCallback(
@@ -83,6 +83,24 @@ export default function SpecialKeys({ onSpecialKey, onControlKey }: SpecialKeysP
             {label}
           </button>
         ))}
+
+        {/* Newline (Shift+Enter) */}
+        <button
+          className="flex-1 h-11 rounded bg-neutral-700 text-neutral-200 text-sm font-mono flex items-center justify-center active:bg-neutral-500 transition-colors"
+          onTouchStart={(e) => handleTouch(e, () => onInput("\x1b[13;2u"))}
+          onMouseDown={(e) => handleTouch(e, () => onInput("\x1b[13;2u"))}
+        >
+          NL
+        </button>
+
+        {/* Enter */}
+        <button
+          className="flex-1 h-11 rounded bg-neutral-700 text-neutral-200 text-sm font-mono flex items-center justify-center active:bg-neutral-500 transition-colors"
+          onTouchStart={(e) => handleTouch(e, () => onSpecialKey("Enter"))}
+          onMouseDown={(e) => handleTouch(e, () => onSpecialKey("Enter"))}
+        >
+          ⏎
+        </button>
       </div>
     </div>
   );

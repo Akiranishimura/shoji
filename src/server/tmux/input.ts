@@ -26,7 +26,7 @@ async function runTmux(args: string[]): Promise<void> {
   const exitCode = await proc.exited;
 
   if (exitCode !== 0) {
-    throw new Error(`tmux send-keys failed: ${stderr.trim()}`);
+    throw new Error(`tmux command failed: ${stderr.trim()}`);
   }
 }
 

@@ -27,20 +27,27 @@ function handleMessage(ws: ServerWebSocket<unknown>, raw: string): void {
       break;
 
     case "input":
+      paneStreamManager.resetScroll(msg.paneId);
       sendKeys(msg.paneId, msg.data).catch(() => {});
       break;
 
     case "specialKey":
+      paneStreamManager.resetScroll(msg.paneId);
       sendSpecialKey(msg.paneId, msg.key).catch(() => {});
       break;
 
     case "controlKey":
+      paneStreamManager.resetScroll(msg.paneId);
       sendControlKey(msg.paneId, msg.char).catch(() => {});
       break;
 
     case "resize":
       paneStreamManager.updatePaneSize(msg.paneId, msg.cols, msg.rows);
       resizePane(msg.paneId, msg.cols, msg.rows).catch(() => {});
+      break;
+
+    case "scroll":
+      paneStreamManager.scrollPane(msg.paneId, msg.direction, msg.lines);
       break;
 
     default:

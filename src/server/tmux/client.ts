@@ -99,13 +99,18 @@ export async function resizePane(
 
 export async function capturePaneWithCursor(
   paneId: string,
+  scrollOffset = 0,
+  paneRows = 0,
 ): Promise<{ content: string; cursorX: number; cursorY: number }> {
   const [contentResult, cursorResult] = await Promise.all([
     (async () => {
-      const proc = Bun.spawn(
-        ["tmux", "capture-pane", "-e", "-p", "-t", paneId],
-        { stdout: "pipe", stderr: "pipe" },
-      );
+      const args = ["tmux", "capture-pane", "-e", "-p", "-t", paneId];
+      if (scrollOffset > 0 && paneRows > 0) {
+        const startLine = -scrollOffset;
+        const endLine = -scrollOffset + paneRows - 1;
+        args.push("-S", String(startLine), "-E", String(endLine));
+      }
+      const proc = Bun.spawn(args, { stdout: "pipe", stderr: "pipe" });
       const text = await new Response(proc.stdout).text();
       const stderr = await new Response(proc.stderr).text();
       const exitCode = await proc.exited;

@@ -63,13 +63,21 @@ const server = Bun.serve({
 });
 
 const localIP = getLocalIP();
-const accessURL = `http://${localIP}:${server.port}?token=${serverToken}`;
+const isDev = process.env.SHOJI_DEV === "1";
+const displayPort = isDev ? 5173 : server.port;
+const accessURL = `http://${localIP}:${displayPort}?token=${serverToken}`;
 
 console.log("");
 console.log("  Shoji - tmux Web UI");
 console.log("  ────────────────────────────────");
-console.log(`  Local:   http://localhost:${server.port}`);
-console.log(`  Network: http://${localIP}:${server.port}`);
+if (isDev) {
+  console.log(`  Vite:    http://localhost:5173`);
+  console.log(`  Server:  http://localhost:${server.port}`);
+  console.log(`  Network: http://${localIP}:5173`);
+} else {
+  console.log(`  Local:   http://localhost:${server.port}`);
+  console.log(`  Network: http://${localIP}:${server.port}`);
+}
 console.log("");
 console.log("  Scan QR code to connect:");
 console.log("");

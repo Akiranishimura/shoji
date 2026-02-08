@@ -46,6 +46,15 @@ export default function PanePage() {
     [paneId, send],
   );
 
+  const handleScroll = useCallback(
+    (direction: "up" | "down", lines: number) => {
+      if (paneId) {
+        send({ type: "scroll", paneId, direction, lines });
+      }
+    },
+    [paneId, send],
+  );
+
   const handleResize = useCallback(
     (newCols: number, newRows: number) => {
       if (paneId) {
@@ -107,10 +116,12 @@ export default function PanePage() {
         cursorY={cursorY}
         onInput={handleInput}
         onResize={handleResize}
+        onScroll={handleScroll}
       />
       <SpecialKeys
         onSpecialKey={handleSpecialKey}
         onControlKey={handleControlKey}
+        onInput={handleInput}
       />
     </Layout>
   );
