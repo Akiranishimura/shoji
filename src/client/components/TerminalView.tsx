@@ -1,21 +1,49 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useCallback, useImperativeHandle, forwardRef } from "react";
+import type { Ref } from "react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import "@xterm/xterm/css/xterm.css";
 
-interface TerminalViewProps {
-  content: string;
-  cols: number;
-  rows: number;
-  onInput: (data: string) => void;
+export interface TerminalViewHandle {
+  fit: () => void;
 }
 
-export default function TerminalView({ content, cols, rows, onInput }: TerminalViewProps) {
+interface TerminalViewProps {
+  content: string;
+  cursorX: number;
+  cursorY: number;
+  onInput: (data: string) => void;
+  onResize: (cols: number, rows: number) => void;
+}
+
+export default forwardRef(function TerminalView({ content, cursorX, cursorY, onInput, onResize }: TerminalViewProps, ref: Ref<TerminalViewHandle>) {
   const containerRef = useRef<HTMLDivElement>(null);
   const terminalRef = useRef<Terminal | null>(null);
   const fitAddonRef = useRef<FitAddon | null>(null);
   const prevContentRef = useRef<string>("");
+  const onInputRef = useRef(onInput);
+  const onResizeRef = useRef(onResize);
+
+  onInputRef.current = onInput;
+  onResizeRef.current = onResize;
+
+  useImperativeHandle(ref, () => ({
+    fit: () => fitAndNotify(),
+  }));
+
+  const fitAndNotify = useCallback(() => {
+    const fitAddon = fitAddonRef.current;
+    const terminal = terminalRef.current;
+    if (!fitAddon || !terminal) return;
+
+    try {
+      fitAddon.fit();
+      onResizeRef.current(terminal.cols, terminal.rows);
+    } catch {
+      // Ignore fit errors
+    }
+  }, []);
 
   // Initialize terminal
   useEffect(() => {
@@ -49,7 +77,7 @@ export default function TerminalView({ content, cols, rows, onInput }: TerminalV
       },
       cursorBlink: true,
       scrollback: 1000,
-      convertEol: false,
+      convertEol: true,
       allowProposedApi: true,
     });
 
@@ -60,21 +88,17 @@ export default function TerminalView({ content, cols, rows, onInput }: TerminalV
     terminal.loadAddon(webLinksAddon);
     terminal.open(containerRef.current);
 
+    terminalRef.current = terminal;
+    fitAddonRef.current = fitAddon;
+
     // Small delay for the DOM to settle before fitting
     requestAnimationFrame(() => {
-      try {
-        fitAddon.fit();
-      } catch {
-        // Ignore fit errors during initialization
-      }
+      fitAndNotify();
     });
 
     terminal.onData((data) => {
-      onInput(data);
+      onInputRef.current(data);
     });
-
-    terminalRef.current = terminal;
-    fitAddonRef.current = fitAddon;
 
     return () => {
       terminal.dispose();
@@ -82,27 +106,23 @@ export default function TerminalView({ content, cols, rows, onInput }: TerminalV
       fitAddonRef.current = null;
       prevContentRef.current = "";
     };
-    // onInput is excluded from deps intentionally to avoid terminal re-creation
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [fitAndNotify]);
 
-  // Handle window resize
+  // Handle container resize via ResizeObserver
   useEffect(() => {
-    const handleResize = () => {
-      if (fitAddonRef.current) {
-        try {
-          fitAddonRef.current.fit();
-        } catch {
-          // Ignore fit errors during resize
-        }
-      }
-    };
+    const container = containerRef.current;
+    if (!container) return;
 
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
-  }, []);
+    const observer = new ResizeObserver(() => {
+      fitAndNotify();
+    });
 
-  // Write content when it changes
+    observer.observe(container);
+
+    return () => observer.disconnect();
+  }, [fitAndNotify]);
+
+  // Write content when it changes, then restore cursor position
   useEffect(() => {
     const terminal = terminalRef.current;
     if (!terminal || !content) return;
@@ -112,21 +132,10 @@ export default function TerminalView({ content, cols, rows, onInput }: TerminalV
       prevContentRef.current = content;
       terminal.reset();
       terminal.write(content);
+      // Move cursor to the position reported by tmux (ANSI: 1-indexed)
+      terminal.write(`\x1b[${cursorY + 1};${cursorX + 1}H`);
     }
-  }, [content]);
-
-  // Refit when cols/rows change (container might have resized)
-  useEffect(() => {
-    if (fitAddonRef.current) {
-      requestAnimationFrame(() => {
-        try {
-          fitAddonRef.current?.fit();
-        } catch {
-          // Ignore fit errors
-        }
-      });
-    }
-  }, [cols, rows]);
+  }, [content, cursorX, cursorY]);
 
   return (
     <div
@@ -134,4 +143,4 @@ export default function TerminalView({ content, cols, rows, onInput }: TerminalV
       className="xterm-container flex-1 min-h-0"
     />
   );
-}
+});

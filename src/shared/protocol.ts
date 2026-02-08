@@ -9,7 +9,7 @@ export type ClientMessage =
 
 // Server → Client messages
 export type ServerMessage =
-  | { type: "paneContent"; paneId: string; content: string; cols: number; rows: number }
+  | { type: "paneContent"; paneId: string; content: string; cols: number; rows: number; cursorX: number; cursorY: number }
   | { type: "paneList"; panes: PaneInfo[] }
   | { type: "error"; message: string };
 

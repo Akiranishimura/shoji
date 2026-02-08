@@ -1,6 +1,6 @@
 import type { ServerWebSocket } from "bun";
 import type { ServerMessage, PaneInfo } from "../../shared/protocol";
-import { capturePane, listPanes } from "../tmux/client";
+import { capturePaneWithCursor, listPanes } from "../tmux/client";
 
 interface PaneEntry {
   subscribers: Set<ServerWebSocket<unknown>>;
@@ -72,7 +72,7 @@ export class PaneStreamManager {
     if (!entry || entry.subscribers.size === 0) return;
 
     try {
-      const content = await capturePane(paneId);
+      const { content, cursorX, cursorY } = await capturePaneWithCursor(paneId);
 
       if (content === entry.lastContent) return;
 
@@ -86,6 +86,8 @@ export class PaneStreamManager {
         content,
         cols: size.cols,
         rows: size.rows,
+        cursorX,
+        cursorY,
       };
 
       const data = JSON.stringify(message);
@@ -102,6 +104,10 @@ export class PaneStreamManager {
     this.paneListInterval = setInterval(() => this.refreshPaneSizes(), 2000);
     // Run immediately on startup
     this.refreshPaneSizes();
+  }
+
+  updatePaneSize(paneId: string, cols: number, rows: number): void {
+    this.paneSizes.set(paneId, { cols, rows });
   }
 
   private async refreshPaneSizes(): Promise<void> {

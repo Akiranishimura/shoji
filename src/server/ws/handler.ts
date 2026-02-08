@@ -1,6 +1,7 @@
 import type { ServerWebSocket } from "bun";
 import type { ClientMessage } from "../../shared/protocol";
 import { sendKeys, sendSpecialKey, sendControlKey } from "../tmux/input";
+import { resizePane } from "../tmux/client";
 import { validateToken } from "../auth/token";
 import { PaneStreamManager } from "./pane-stream";
 
@@ -38,7 +39,8 @@ function handleMessage(ws: ServerWebSocket<unknown>, raw: string): void {
       break;
 
     case "resize":
-      // Store desired size for future use
+      paneStreamManager.updatePaneSize(msg.paneId, msg.cols, msg.rows);
+      resizePane(msg.paneId, msg.cols, msg.rows).catch(() => {});
       break;
 
     default:

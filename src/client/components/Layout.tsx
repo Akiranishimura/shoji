@@ -1,18 +1,24 @@
 import type { ReactNode } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
+import { useViewportHeight } from "../hooks/useViewportHeight";
 
 interface LayoutProps {
   children: ReactNode;
+  headerActions?: ReactNode;
 }
 
-export default function Layout({ children }: LayoutProps) {
+export default function Layout({ children, headerActions }: LayoutProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const isTerminal = location.pathname.startsWith("/pane/");
   const token = new URLSearchParams(location.search).get("token");
+  const viewportHeight = useViewportHeight();
 
   return (
-    <div className="flex flex-col h-[100dvh] bg-neutral-900 text-white">
+    <div
+      className={`flex flex-col bg-neutral-900 text-white ${viewportHeight ? "" : "h-[100dvh]"}`}
+      style={viewportHeight ? { height: `${viewportHeight}px` } : undefined}
+    >
       {/* Header */}
       <header className="shrink-0 flex items-center h-12 px-3 bg-neutral-800 border-b border-neutral-700">
         {isTerminal && (
@@ -37,6 +43,7 @@ export default function Layout({ children }: LayoutProps) {
           </button>
         )}
         <h1 className="text-base font-semibold tracking-wide">Shoji</h1>
+        {headerActions && <div className="ml-auto flex items-center gap-1">{headerActions}</div>}
       </header>
 
       {/* Main content */}
