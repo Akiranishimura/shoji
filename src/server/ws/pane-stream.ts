@@ -1,6 +1,6 @@
 import type { ServerWebSocket } from "bun";
 import type { ServerMessage, PaneInfo } from "../../shared/protocol";
-import { capturePaneWithCursor, listPanes } from "../tmux/client";
+import { capturePaneWithCursor, capturePaneHistory, listPanes } from "../tmux/client";
 
 interface PaneEntry {
   subscribers: Set<ServerWebSocket<unknown>>;
@@ -11,7 +11,6 @@ interface PaneEntry {
 export class PaneStreamManager {
   private panes = new Map<string, PaneEntry>();
   private paneSizes = new Map<string, { cols: number; rows: number }>();
-  private scrollOffsets = new Map<string, number>();
   private paneListInterval: Timer | null = null;
 
   constructor() {
@@ -31,6 +30,9 @@ export class PaneStreamManager {
     }
 
     entry.subscribers.add(ws);
+
+    // Send full scrollback history to the newly subscribing client
+    this.sendHistory(paneId, ws);
   }
 
   unsubscribe(paneId: string, ws: ServerWebSocket<unknown>): void {
@@ -68,14 +70,27 @@ export class PaneStreamManager {
     }
   }
 
+  private async sendHistory(paneId: string, ws: ServerWebSocket<unknown>): Promise<void> {
+    try {
+      const content = await capturePaneHistory(paneId);
+      const message: ServerMessage = {
+        type: "paneHistory",
+        paneId,
+        content,
+      };
+      ws.send(JSON.stringify(message));
+    } catch {
+      // Pane may have been closed
+    }
+  }
+
   private async pollPane(paneId: string): Promise<void> {
     const entry = this.panes.get(paneId);
     if (!entry || entry.subscribers.size === 0) return;
 
     try {
-      const offset = this.scrollOffsets.get(paneId) ?? 0;
       const size = this.paneSizes.get(paneId) ?? { cols: 80, rows: 24 };
-      const { content, cursorX, cursorY } = await capturePaneWithCursor(paneId, offset, size.rows);
+      const { content, cursorX, cursorY } = await capturePaneWithCursor(paneId);
 
       if (content === entry.lastContent) return;
 
@@ -109,19 +124,6 @@ export class PaneStreamManager {
 
   updatePaneSize(paneId: string, cols: number, rows: number): void {
     this.paneSizes.set(paneId, { cols, rows });
-  }
-
-  scrollPane(paneId: string, direction: "up" | "down", lines: number): void {
-    const current = this.scrollOffsets.get(paneId) ?? 0;
-    const next = direction === "up" ? current + lines : current - lines;
-    this.scrollOffsets.set(paneId, Math.max(0, next));
-    this.pollPane(paneId);
-  }
-
-  resetScroll(paneId: string): void {
-    if (this.scrollOffsets.has(paneId)) {
-      this.scrollOffsets.set(paneId, 0);
-    }
   }
 
   private async refreshPaneSizes(): Promise<void> {

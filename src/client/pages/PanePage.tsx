@@ -16,7 +16,7 @@ export default function PanePage() {
   const paneId = rawPaneId || undefined;
   const { token } = useAuth();
   const { send, lastMessage, isConnected } = useWebSocket(token);
-  const { content, cursorX, cursorY } = usePaneStream(paneId, send, lastMessage, isConnected);
+  const { content, history, cursorX, cursorY } = usePaneStream(paneId, send, lastMessage, isConnected);
   const terminalRef = useRef<TerminalViewHandle>(null);
 
   const handleInput = useCallback(
@@ -41,15 +41,6 @@ export default function PanePage() {
     (char: string) => {
       if (paneId) {
         send({ type: "controlKey", paneId, char });
-      }
-    },
-    [paneId, send],
-  );
-
-  const handleScroll = useCallback(
-    (direction: "up" | "down", lines: number) => {
-      if (paneId) {
-        send({ type: "scroll", paneId, direction, lines });
       }
     },
     [paneId, send],
@@ -112,11 +103,11 @@ export default function PanePage() {
       <TerminalView
         ref={terminalRef}
         content={content}
+        history={history}
         cursorX={cursorX}
         cursorY={cursorY}
         onInput={handleInput}
         onResize={handleResize}
-        onScroll={handleScroll}
       />
       <SpecialKeys
         onSpecialKey={handleSpecialKey}

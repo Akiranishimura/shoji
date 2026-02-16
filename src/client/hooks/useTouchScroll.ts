@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react";
 
-const LINE_HEIGHT = 18;
-const FRICTION = 0.92; // 減速係数（1フレームごと）
-const MIN_VELOCITY = 0.5; // これ以下でモメンタム停止（px/frame）
+const LINE_HEIGHT = 10; // 感度を上げるため小さめに
+const FRICTION = 0.95; // 減速を緩やかにしてモメンタムを伸ばす
+const MIN_VELOCITY = 0.3; // より長くモメンタム継続
 
 export function useTouchScroll(
   containerRef: React.RefObject<HTMLElement | null>,

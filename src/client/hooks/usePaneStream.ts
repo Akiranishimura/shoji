@@ -7,6 +7,7 @@ interface PaneStreamState {
   rows: number;
   cursorX: number;
   cursorY: number;
+  history: string;
 }
 
 export function usePaneStream(
@@ -21,6 +22,7 @@ export function usePaneStream(
     rows: 24,
     cursorX: 0,
     cursorY: 0,
+    history: "",
   });
   const subscribedRef = useRef<string | null>(null);
 
@@ -28,6 +30,8 @@ export function usePaneStream(
   useEffect(() => {
     if (!paneId || !isConnected) return;
 
+    // Reset history when subscribing to a new pane
+    setState((prev) => ({ ...prev, history: "" }));
     send({ type: "subscribe", paneId });
     subscribedRef.current = paneId;
 
@@ -39,17 +43,21 @@ export function usePaneStream(
     };
   }, [paneId, send, isConnected]);
 
-  // Process incoming paneContent messages for this pane
+  // Process incoming messages for this pane
   useEffect(() => {
     if (!lastMessage || !paneId) return;
-    if (lastMessage.type === "paneContent" && lastMessage.paneId === paneId) {
-      setState({
+
+    if (lastMessage.type === "paneHistory" && lastMessage.paneId === paneId) {
+      setState((prev) => ({ ...prev, history: lastMessage.content }));
+    } else if (lastMessage.type === "paneContent" && lastMessage.paneId === paneId) {
+      setState((prev) => ({
+        ...prev,
         content: lastMessage.content,
         cols: lastMessage.cols,
         rows: lastMessage.rows,
         cursorX: lastMessage.cursorX,
         cursorY: lastMessage.cursorY,
-      });
+      }));
     }
   }, [lastMessage, paneId]);
 

@@ -12,25 +12,33 @@ export interface TerminalViewHandle {
 
 interface TerminalViewProps {
   content: string;
+  history: string;
   cursorX: number;
   cursorY: number;
   onInput: (data: string) => void;
   onResize: (cols: number, rows: number) => void;
-  onScroll?: (direction: "up" | "down", lines: number) => void;
 }
 
-export default forwardRef(function TerminalView({ content, cursorX, cursorY, onInput, onResize, onScroll }: TerminalViewProps, ref: Ref<TerminalViewHandle>) {
+export default forwardRef(function TerminalView({ content, history, cursorX, cursorY, onInput, onResize }: TerminalViewProps, ref: Ref<TerminalViewHandle>) {
   const containerRef = useRef<HTMLDivElement>(null);
   const terminalRef = useRef<Terminal | null>(null);
   const fitAddonRef = useRef<FitAddon | null>(null);
   const prevContentRef = useRef<string>("");
+  const historyWrittenRef = useRef<boolean>(false);
+  const isScrolledBackRef = useRef<boolean>(false);
+  const pendingUpdateRef = useRef<{ content: string; cursorX: number; cursorY: number } | null>(null);
   const onInputRef = useRef(onInput);
   const onResizeRef = useRef(onResize);
 
   onInputRef.current = onInput;
   onResizeRef.current = onResize;
 
-  useTouchScroll(containerRef, onScroll);
+  // Touch scroll → xterm.js local scrolling
+  useTouchScroll(containerRef, useCallback((direction: "up" | "down", lines: number) => {
+    const terminal = terminalRef.current;
+    if (!terminal) return;
+    terminal.scrollLines(direction === "up" ? -lines : lines);
+  }, []));
 
   useImperativeHandle(ref, () => ({
     fit: () => fitAndNotify(),
@@ -80,7 +88,9 @@ export default forwardRef(function TerminalView({ content, cursorX, cursorY, onI
         brightWhite: "#ffffff",
       },
       cursorBlink: true,
-      scrollback: 1000,
+      scrollback: 10000,
+      scrollSensitivity: 3,
+      fastScrollSensitivity: 10,
       convertEol: true,
       allowProposedApi: true,
     });
@@ -94,6 +104,7 @@ export default forwardRef(function TerminalView({ content, cursorX, cursorY, onI
 
     terminalRef.current = terminal;
     fitAddonRef.current = fitAddon;
+    historyWrittenRef.current = false;
 
     // Small delay for the DOM to settle before fitting
     requestAnimationFrame(() => {
@@ -104,11 +115,29 @@ export default forwardRef(function TerminalView({ content, cursorX, cursorY, onI
       onInputRef.current(data);
     });
 
+    // Track whether user is scrolled back
+    terminal.onScroll(() => {
+      const buf = terminal.buffer.active;
+      const atBottom = buf.viewportY >= buf.baseY;
+      const wasScrolledBack = isScrolledBackRef.current;
+      isScrolledBackRef.current = !atBottom;
+
+      // If user just scrolled back to bottom, apply pending update
+      if (wasScrolledBack && atBottom && pendingUpdateRef.current) {
+        const { content: c, cursorX: cx, cursorY: cy } = pendingUpdateRef.current;
+        pendingUpdateRef.current = null;
+        overwriteVisibleArea(terminal, c, cx, cy);
+      }
+    });
+
     return () => {
       terminal.dispose();
       terminalRef.current = null;
       fitAddonRef.current = null;
       prevContentRef.current = "";
+      historyWrittenRef.current = false;
+      isScrolledBackRef.current = false;
+      pendingUpdateRef.current = null;
     };
   }, [fitAndNotify]);
 
@@ -126,18 +155,31 @@ export default forwardRef(function TerminalView({ content, cursorX, cursorY, onI
     return () => observer.disconnect();
   }, [fitAndNotify]);
 
-  // Write content when it changes, then restore cursor position
+  // Write scrollback history once when received
+  useEffect(() => {
+    const terminal = terminalRef.current;
+    if (!terminal || !history || historyWrittenRef.current) return;
+
+    historyWrittenRef.current = true;
+    terminal.reset();
+    terminal.write(history);
+  }, [history]);
+
+  // Overwrite visible area when content changes (no reset, preserves scrollback)
   useEffect(() => {
     const terminal = terminalRef.current;
     if (!terminal || !content) return;
 
-    // Only update if content actually changed
     if (content !== prevContentRef.current) {
       prevContentRef.current = content;
-      terminal.reset();
-      terminal.write(content);
-      // Move cursor to the position reported by tmux (ANSI: 1-indexed)
-      terminal.write(`\x1b[${cursorY + 1};${cursorX + 1}H`);
+
+      // If user is scrolled back, buffer the update
+      if (isScrolledBackRef.current) {
+        pendingUpdateRef.current = { content, cursorX, cursorY };
+        return;
+      }
+
+      overwriteVisibleArea(terminal, content, cursorX, cursorY);
     }
   }, [content, cursorX, cursorY]);
 
@@ -148,3 +190,18 @@ export default forwardRef(function TerminalView({ content, cursorX, cursorY, onI
     />
   );
 });
+
+function overwriteVisibleArea(terminal: Terminal, content: string, cursorX: number, cursorY: number): void {
+  const lines = content.split('\n');
+  // Move cursor to top-left, then write each line clearing to end
+  let seq = '\x1b[H';
+  for (let i = 0; i < lines.length; i++) {
+    if (i > 0) seq += '\n';
+    seq += lines[i] + '\x1b[0m\x1b[K';
+  }
+  // Clear everything below the last written line
+  seq += '\x1b[J';
+  // Position cursor where tmux reports it
+  seq += `\x1b[${cursorY + 1};${cursorX + 1}H`;
+  terminal.write(seq);
+}

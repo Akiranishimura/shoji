@@ -5,12 +5,12 @@ export type ClientMessage =
   | { type: "input"; paneId: string; data: string }
   | { type: "specialKey"; paneId: string; key: SpecialKey }
   | { type: "controlKey"; paneId: string; char: string }
-  | { type: "resize"; paneId: string; cols: number; rows: number }
-  | { type: "scroll"; paneId: string; direction: "up" | "down"; lines: number };
+  | { type: "resize"; paneId: string; cols: number; rows: number };
 
 // Server → Client messages
 export type ServerMessage =
   | { type: "paneContent"; paneId: string; content: string; cols: number; rows: number; cursorX: number; cursorY: number }
+  | { type: "paneHistory"; paneId: string; content: string }
   | { type: "paneList"; panes: PaneInfo[] }
   | { type: "error"; message: string };
 
